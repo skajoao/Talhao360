@@ -44,6 +44,7 @@ export default function Dashboard() {
   const [areaConcluida, setAreaConcluida] = useState<Number>(0);
   const [mostrarTodas, setMostrarTodas] = useState(false);
   const [carregando, setCarregando] = useState(true);
+  const [bancoPronto, setBancoPronto] = useState(false);
 
   const verificarSessao = async () => {
     try {
@@ -54,15 +55,12 @@ export default function Dashboard() {
         return;
       }
 
-      const response = await fetch(
-        `${process.env.EXPO_PUBLIC_API}/auth/me`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
+      const response = await fetch(`${process.env.EXPO_PUBLIC_API}/auth/me`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
         },
-      );
+      });
 
       if (response.status === 401 || response.status === 403) {
         await SecureStore.deleteItemAsync("token");
@@ -77,7 +75,7 @@ export default function Dashboard() {
 
       const data = await response.json();
       setUsuario(data.usuario ?? data);
-      setNomeUsuario(data.usuario.nome)
+      setNomeUsuario(data.usuario.nome);
     } catch (err) {
       console.error("Erro ao verificar sessão:", err);
     }
@@ -95,113 +93,156 @@ export default function Dashboard() {
 
   //criar banco de dados (se não houver)
   useEffect(() => {
-    initDatabase();
+    const inicializar = async () => {
+      try {
+        await initDatabase();
+        setBancoPronto(true);
+      } catch (error) {
+        console.log("Erro ao inicializar banco:", error);
+      }
+    };
+
+    inicializar();
   }, []);
 
   // Buscar talhões
   const buscarTalhoes = async () => {
     try {
+      const usuarioId = await SecureStore.getItemAsync("usuarioId");
+
+      if (!usuarioId) {
+        setTalhoes([]);
+        return;
+      }
+
       const data = await db.getAllAsync(
-        `SELECT * FROM talhoes ORDER BY numeroTalhao`,
+        `SELECT * FROM talhoes 
+       WHERE usuario_id = ? 
+       ORDER BY numeroTalhao`,
+        [usuarioId],
       );
+
       setTalhoes(data as any[]);
     } catch (err) {
       console.log(err);
     }
   };
-
   useFocusEffect(
     useCallback(() => {
+      if (!bancoPronto) return;
+
       const carregarTalhoes = async () => {
         setCarregando(true);
 
         try {
-          // 1. Mostra os dados disponíveis localmente
-          await buscarTalhoes();
-
-          // 2. Envia as exclusões pendentes ao servidor
-          await sincronizarTalhoesExcluidos();
-
-          // 3. Envia os talhões pendentes ao servidor
-          await sincronizarTalhoesPendentes();
-
-          // 4. Baixa os talhões que estão no servidor
-          await baixarTalhoesDoServidor();
-
-          // 5. Atualiza a tela
-          await buscarTalhoes();
-
-          // 6. Baixa as produções do servidor
-          await baixarProducoesDoServidor();
-
-          // 7. Baixa as aplicações do servidor
-          await baixarAplicacoesDoServidor();
+          // 1. Carrega todos os dados locais
+          await atualizarDadosDashboard();
         } finally {
           setCarregando(false);
+        }
+
+        // 2. Sincronização em segundo plano
+        try {
+          await sincronizarTalhoesExcluidos();
+          await sincronizarTalhoesPendentes();
+          await baixarTalhoesDoServidor();
+
+          // 3. Baixa produções e aplicações
+          await baixarProducoesDoServidor();
+          await baixarAplicacoesDoServidor();
+
+          // 4. Atualiza todos os indicadores com os dados atualizados
+          await atualizarDadosDashboard();
+        } catch (error) {
+          console.log("Erro ao sincronizar Dashboard:", error);
         }
       };
 
       carregarTalhoes();
-    }, []),
+    }, [bancoPronto]),
   );
 
   const buscarTalhoesConcluidos = async () => {
     try {
-      const data = await db.getAllAsync(`SELECT * FROM talhoes
-        WHERE status = 'Concluído'`);
+      const usuarioId = await SecureStore.getItemAsync("usuarioId");
+
+      if (!usuarioId) {
+        setTalhoesConcluidos([]);
+        return;
+      }
+
+      const data = await db.getAllAsync(
+        `SELECT * FROM talhoes 
+       WHERE status = 'Concluído' 
+       AND usuario_id = ?`,
+        [usuarioId],
+      );
+
       setTalhoesConcluidos(data as any[]);
     } catch (err) {
       console.log(err);
     }
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      buscarTalhoesConcluidos();
-    }, []),
-  );
-
   const buscarAreaTotal = async () => {
     try {
+      const usuarioId = await SecureStore.getItemAsync("usuarioId");
+
+      if (!usuarioId) {
+        setAreaTotal(0);
+        return;
+      }
+
       const data = await db.getFirstAsync<{ areaTotal: number }>(
-        `SELECT SUM(areaTalhao) AS areaTotal FROM talhoes`,
+        `SELECT SUM(areaTalhao) AS areaTotal 
+       FROM talhoes 
+       WHERE usuario_id = ?`,
+        [usuarioId],
       );
+
       setAreaTotal(data?.areaTotal || 0);
     } catch (err) {
       console.log(err);
     }
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      buscarAreaTotal();
-    }, []),
-  );
-
   //buscar area concluída
 
   const buscarAreaConcluida = async () => {
     try {
+      const usuarioId = await SecureStore.getItemAsync("usuarioId");
+
+      if (!usuarioId) {
+        setAreaConcluida(0);
+        return;
+      }
+
       const data = await db.getFirstAsync<{ areaConcluida: number }>(
-        `SELECT SUM(areaProduzida) AS areaConcluida FROM producoes`,
+        `SELECT SUM(areaProduzida) AS areaConcluida 
+       FROM producoes 
+       WHERE usuario_id = ?`,
+        [usuarioId],
       );
+
       setAreaConcluida(data?.areaConcluida || 0);
     } catch (err) {
       console.log(err);
     }
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      buscarAreaConcluida();
-    }, []),
-  );
-
   //buscar aplicacoes
 
   const buscarAplicacoes = async () => {
     try {
-      const data = await db.getAllAsync(`
+      const usuarioId = await SecureStore.getItemAsync("usuarioId");
+
+      if (!usuarioId) {
+        setAplicacoes([]);
+        return;
+      }
+
+      const data = await db.getAllAsync(
+        `
       SELECT
         producoes._id,
         producoes.areaProduzida,
@@ -216,6 +257,7 @@ export default function Dashboard() {
         ON producoes._id = aplicacoes.producao_id
       LEFT JOIN insumos
         ON aplicacoes.insumo_id = insumos._id
+      WHERE talhoes.usuario_id = ?
       GROUP BY
         producoes._id,
         producoes.areaProduzida,
@@ -223,7 +265,9 @@ export default function Dashboard() {
         talhoes.projetoTalhao,
         talhoes.numeroTalhao
       ORDER BY producoes.dataProducao DESC
-    `);
+      `,
+        [usuarioId],
+      );
 
       setAplicacoes(data as any[]);
     } catch (err) {
@@ -231,11 +275,13 @@ export default function Dashboard() {
     }
   };
 
-  useFocusEffect(
-    useCallback(() => {
-      buscarAplicacoes();
-    }, []),
-  );
+  const atualizarDadosDashboard = async () => {
+    await buscarTalhoes();
+    await buscarTalhoesConcluidos();
+    await buscarAreaTotal();
+    await buscarAreaConcluida();
+    await buscarAplicacoes();
+  };
 
   return (
     <Screen scroll>

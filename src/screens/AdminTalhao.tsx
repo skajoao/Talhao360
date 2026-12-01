@@ -19,10 +19,11 @@ import Division from "@/components/Division";
 import Input from "@/components/Input";
 import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
+import LoadingState from "@/components/ui/LoadingState";
 import Screen from "@/components/ui/Screen";
 import ScreenHeader from "@/components/ui/ScreenHeader";
-import StatusBadge from "@/components/ui/StatusBadge";
 import StatTile from "@/components/ui/StatTile";
+import StatusBadge from "@/components/ui/StatusBadge";
 
 import { Colors, Spacing } from "@/constants/theme";
 
@@ -45,6 +46,7 @@ export default function AdminTalhao() {
   const [status, setStatus] = useState<string>("em andamento");
   const [statusColor, setStatusColor] = useState<string>("#e91515");
   const [usuarioId, setUsuarioId] = useState<number | null>(null);
+  const [carregando, setCarregando] = useState(false);
 
   useEffect(() => {
     buscarUsuarioId();
@@ -55,14 +57,11 @@ export default function AdminTalhao() {
 
     if (!token) return;
 
-    const response = await fetch(
-      `${process.env.EXPO_PUBLIC_API}/auth/me`,
-      {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
+    const response = await fetch(`${process.env.EXPO_PUBLIC_API}/auth/me`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
       },
-    );
+    });
 
     if (!response.ok) return;
 
@@ -105,7 +104,7 @@ export default function AdminTalhao() {
   const buscarProducoes = async () => {
     try {
       const data = await db.getAllAsync(
-        `SELECT * FROM producoes WHERE talhao_id = ?`,
+        `SELECT * FROM producoes WHERE talhao_id = ? ORDER BY dataProducao DESC`,
         String(id),
       );
       setProducoes(data as any[]);
@@ -145,10 +144,10 @@ export default function AdminTalhao() {
       }
 
       try {
-        await db.runAsync("UPDATE talhoes SET status = ?, sincronizado = 0 WHERE _id = ?", [
-          novoStatus,
-          talhao._id,
-        ]);
+        await db.runAsync(
+          "UPDATE talhoes SET status = ?, sincronizado = 0 WHERE _id = ?",
+          [novoStatus, talhao._id],
+        );
       } catch (err) {
         console.log("Erro ao atualizar status:", err);
       }
@@ -252,6 +251,8 @@ export default function AdminTalhao() {
       return;
     }
 
+    setCarregando(true);
+
     try {
       const producaoId = await inserirProducao();
 
@@ -271,6 +272,8 @@ export default function AdminTalhao() {
     } catch (err) {
       console.log(err);
       Alert.alert("Erro", "Não foi possível registrar a produção");
+    } finally {
+      setCarregando(false);
     }
   };
 
@@ -331,10 +334,7 @@ export default function AdminTalhao() {
               if (total === 0) return null;
 
               return (
-                <View
-                  key={insumo._id}
-                  style={styles.aplicacaoItem}
-                >
+                <View key={insumo._id} style={styles.aplicacaoItem}>
                   <Text style={styles.aplicacaoNome}>{insumo.nomeIns}</Text>
                   <Text style={styles.aplicacaoValor}>
                     {total.toFixed(2)} Kg/L aplicados
@@ -430,6 +430,16 @@ export default function AdminTalhao() {
             </Pressable>
           </View>
         </Card>
+        {carregando && (
+          <View
+            style={{
+              justifyContent: "center",
+              alignItems: "center",
+            }}
+          >
+            <LoadingState message="" />
+          </View>
+        )}
 
         <Card style={styles.historicoProd}>
           <View style={styles.sectionTitleContainer}>

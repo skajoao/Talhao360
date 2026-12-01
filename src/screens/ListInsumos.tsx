@@ -1,12 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import {
-  Alert,
-  FlatList,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, FlatList, StyleSheet, Text, View } from "react-native";
 
 import { db } from "@/database/database";
 
@@ -16,13 +10,15 @@ import { sincronizarInsumosPendentes } from "@/services/sincronizarInsumos";
 
 import { baixarInsumosDoServidor } from "@/services/baixarInsumosDoServidor";
 
-import { sincronizarInsumosExcluidos } from "@/services/sincronizarInsumosExcluidos";
+import * as SecureStore from "expo-secure-store";
+
 import AppButton from "@/components/ui/AppButton";
 import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
 import LoadingState from "@/components/ui/LoadingState";
 import Screen from "@/components/ui/Screen";
 import ScreenHeader from "@/components/ui/ScreenHeader";
+import { sincronizarInsumosExcluidos } from "@/services/sincronizarInsumosExcluidos";
 
 export default function ListInsumos() {
   const [insumos, setInsumos] = useState<any[]>([]);
@@ -31,18 +27,29 @@ export default function ListInsumos() {
   const buscarInsumos = useCallback(async () => {
     try {
       setCarregando(true);
+
+      const usuarioId = await SecureStore.getItemAsync("usuarioId");
+
+      if (!usuarioId) {
+        setInsumos([]);
+        return;
+      }
+
       // Envia os insumos locais pendentes.
       await sincronizarInsumosPendentes();
 
       // Baixa os insumos cadastrados no servidor.
       await baixarInsumosDoServidor();
 
-      // Atualiza a lista exibida.
+      // Busca somente os insumos da conta atual.
       const data = await db.getAllAsync(
-        "SELECT * FROM insumos ORDER BY nomeIns ASC",
+        `SELECT * FROM insumos 
+       WHERE usuario_id = ? 
+       ORDER BY nomeIns ASC`,
+        [usuarioId],
       );
 
-      setInsumos(data);
+      setInsumos(data as any[]);
     } catch (erro) {
       console.error("Erro ao buscar insumos:", erro);
     } finally {
@@ -53,8 +60,15 @@ export default function ListInsumos() {
   useFocusEffect(
     useCallback(() => {
       const carregar = async () => {
-        await sincronizarInsumosExcluidos();
-        await buscarInsumos();
+        try {
+          // 1. Primeiro envia as exclusões pendentes ao servidor
+          await sincronizarInsumosExcluidos();
+
+          // 2. Depois carrega e sincroniza os insumos
+          await buscarInsumos();
+        } catch (error) {
+          console.log("Erro na sincronização dos insumos:", error);
+        }
       };
 
       carregar();
@@ -86,6 +100,8 @@ export default function ListInsumos() {
       );
 
       console.log("Insumo após exclusão:", teste);
+
+      await sincronizarInsumosExcluidos();
 
       await buscarInsumos();
 

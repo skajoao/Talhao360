@@ -1,12 +1,6 @@
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useState } from "react";
-import {
-  Alert,
-  FlatList,
-  StyleSheet,
-  Text,
-  View,
-} from "react-native";
+import { Alert, FlatList, StyleSheet, Text, View } from "react-native";
 
 import { db } from "@/database/database";
 
@@ -20,7 +14,8 @@ import { sincronizarTalhoesExcluidos } from "@/services/sincronizarTalhoesExclui
 
 import { baixarProducoesDoServidor } from "@/services/baixarProducoesDoServidor";
 
-import { baixarAplicacoesDoServidor } from "@/services/baixarAplicacoesDoServidor";
+import * as SecureStore from "expo-secure-store";
+
 import AppButton from "@/components/ui/AppButton";
 import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
@@ -28,6 +23,7 @@ import LoadingState from "@/components/ui/LoadingState";
 import Screen from "@/components/ui/Screen";
 import ScreenHeader from "@/components/ui/ScreenHeader";
 import StatusBadge from "@/components/ui/StatusBadge";
+import { baixarAplicacoesDoServidor } from "@/services/baixarAplicacoesDoServidor";
 
 export default function ListTalhoes() {
   const [talhoes, setTalhoes] = useState<any[]>([]);
@@ -35,9 +31,20 @@ export default function ListTalhoes() {
 
   const buscarTalhoes = async () => {
     try {
+      const usuarioId = await SecureStore.getItemAsync("usuarioId");
+
+      if (!usuarioId) {
+        setTalhoes([]);
+        return;
+      }
+
       const data = await db.getAllAsync(
-        `SELECT * FROM talhoes ORDER BY dataCriacao DESC`,
+        `SELECT * FROM talhoes 
+       WHERE usuario_id = ? 
+       ORDER BY dataCriacao DESC`,
+        [usuarioId],
       );
+
       setTalhoes(data as any[]);
     } catch (err) {
       console.log(err);
@@ -50,28 +57,25 @@ export default function ListTalhoes() {
         setCarregando(true);
 
         try {
-          // 1. Mostra os dados disponíveis localmente
+          // 1. Busca e exibe os dados locais
           await buscarTalhoes();
-
-          // 2. Envia as exclusões pendentes ao servidor
-          await sincronizarTalhoesExcluidos();
-
-          // 3. Envia os talhões pendentes ao servidor
-          await sincronizarTalhoesPendentes();
-
-          // 4. Baixa os talhões que estão no servidor
-          await baixarTalhoesDoServidor();
-
-          // 5. Atualiza a tela
-          await buscarTalhoes();
-
-          // 6. Baixa as produções do servidor
-          await baixarProducoesDoServidor();
-
-          // 7. Baixa as aplicações do servidor
-          await baixarAplicacoesDoServidor();
         } finally {
           setCarregando(false);
+        }
+
+        // 2. Sincronização em segundo plano
+        try {
+          await sincronizarTalhoesExcluidos();
+          await sincronizarTalhoesPendentes();
+          await baixarTalhoesDoServidor();
+
+          // Atualiza os talhões após sincronização
+          await buscarTalhoes();
+
+          await baixarProducoesDoServidor();
+          await baixarAplicacoesDoServidor();
+        } catch (error) {
+          console.log("Erro na sincronização:", error);
         }
       };
 
@@ -155,7 +159,9 @@ export default function ListTalhoes() {
                   <StatusBadge
                     label={item.status}
                     color={
-                      item.status === "Concluído" ? Colors.success : Colors.warning
+                      item.status === "Concluído"
+                        ? Colors.success
+                        : Colors.warning
                     }
                   />
                 </View>

@@ -50,6 +50,7 @@ export default function AppButton({
 
 const styles = StyleSheet.create({
   base: {
+    marginBottom:5,
     minHeight: 48,
     borderRadius: Radius.md,
     alignItems: "center",

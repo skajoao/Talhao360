@@ -7,10 +7,11 @@ import * as SecureStore from "expo-secure-store";
 import Input from "@/components/Input";
 import AppButton from "@/components/ui/AppButton";
 import Card from "@/components/ui/Card";
+import LoadingState from "@/components/ui/LoadingState";
 import Screen from "@/components/ui/Screen";
 import { Colors, Spacing } from "@/constants/theme";
 
-export default function Index() {
+export default function login() {
   const [email, setEmail] = useState<string>("");
   const [senha, setSenha] = useState<string>("");
   const [mostrarSenha, setMostrarSenha] = useState(false);
@@ -84,7 +85,10 @@ export default function Index() {
   return (
     <Screen keyboard>
       <View style={styles.container}>
-        <Image style={styles.ilustration} source={require("@/assets/logo.png")} />
+        <Image
+          style={styles.ilustration}
+          source={require("@/assets/logo.png")}
+        />
         <Text style={styles.brand}>Talhão360</Text>
         <Text style={styles.title}>Entrar</Text>
         <Text style={styles.subtitle}>Acesse sua conta com email e senha.</Text>
@@ -118,12 +122,24 @@ export default function Index() {
               {mostrarSenha ? "ocultar senha" : "mostrar senha"}
             </Text>
           </Pressable>
+          {carregando && (
+            <View
+              style={{
+                flex: 1,
+                justifyContent: "center",
+                alignItems: "center",
+                backgroundColor: Colors.background,
+              }}
+            >
+              <LoadingState message="Entrando..." />
+            </View>
+          )}
 
           <View style={styles.containerSub}>
-            <AppButton
-              onPress={handleLogin}
-              title={carregando ? "Entrando..." : "Entrar"}
-            />
+            <AppButton onPress={handleLogin} title={"Entrar"} />
+            <Pressable onPress={() => router.push("/register")}>
+              <Text style={styles.criarConta}>Criar conta</Text>
+            </Pressable>
           </View>
         </Card>
       </View>
@@ -135,7 +151,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     alignItems: "center",
-    marginTop:30
+    marginTop: 30,
   },
   ilustration: {
     width: 200,
@@ -185,5 +201,11 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontWeight: "600",
     fontSize: 13,
+  },
+  criarConta: {
+    fontWeight: "500",
+    marginTop: Spacing.lg,
+    color: Colors.textMuted,
+    textAlign: "center",
   },
 });
