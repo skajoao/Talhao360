@@ -5,31 +5,14 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="dark" />
-      <Stack initialRouteName="index">
-        <Stack.Screen
-          name="login"
-          options={{ headerShown: false }}
-        />
 
-        <Stack.Screen
-          name="(tabs)"
-          options={{ headerShown: false }}
-        />
-
-        <Stack.Screen
-          name="addTalhaoRoute"
-          options={{ headerShown: false }}
-        />
-
-        <Stack.Screen
-          name="adminTalhaoRoute"
-          options={{ headerShown: false }}
-        />
-
-        <Stack.Screen
-          name="addInsumoRoute"
-          options={{ headerShown: false }}
-        />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="login" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="addTalhaoRoute" />
+        <Stack.Screen name="adminTalhaoRoute" />
+        <Stack.Screen name="addInsumoRoute" />
       </Stack>
     </>
   );

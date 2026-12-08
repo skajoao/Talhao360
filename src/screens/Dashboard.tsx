@@ -25,13 +25,16 @@ import { sincronizarTalhoesExcluidos } from "@/services/sincronizarTalhoesExclui
 
 import { baixarProducoesDoServidor } from "@/services/baixarProducoesDoServidor";
 
+import { baixarAplicacoesDoServidor } from "@/services/baixarAplicacoesDoServidor";
+
+import { baixarInsumosDoServidor } from "@/services/baixarInsumosDoServidor";
+
 import Card from "@/components/ui/Card";
 import EmptyState from "@/components/ui/EmptyState";
 import LoadingState from "@/components/ui/LoadingState";
 import Screen from "@/components/ui/Screen";
 import ScreenHeader from "@/components/ui/ScreenHeader";
 import StatTile from "@/components/ui/StatTile";
-import { baixarAplicacoesDoServidor } from "@/services/baixarAplicacoesDoServidor";
 
 export default function Dashboard() {
   const router = useRouter();
@@ -43,7 +46,7 @@ export default function Dashboard() {
   const [areaTotal, setAreaTotal] = useState<Number>(0);
   const [areaConcluida, setAreaConcluida] = useState<Number>(0);
   const [mostrarTodas, setMostrarTodas] = useState(false);
-  const [carregando, setCarregando] = useState(true);
+  const [carregando, setCarregando] = useState(false);
   const [bancoPronto, setBancoPronto] = useState(false);
 
   const verificarSessao = async () => {
@@ -148,8 +151,9 @@ export default function Dashboard() {
           await baixarTalhoesDoServidor();
 
           // 3. Baixa produções e aplicações
-          await baixarProducoesDoServidor();
+          await baixarInsumosDoServidor();
           await baixarAplicacoesDoServidor();
+          await baixarProducoesDoServidor();
 
           // 4. Atualiza todos os indicadores com os dados atualizados
           await atualizarDadosDashboard();
@@ -301,28 +305,33 @@ export default function Dashboard() {
             />
             <Text style={styles.sectionTitle}>Resumo geral</Text>
           </View>
-          <View style={styles.sectionResumoContentContainer}>
-            <StatTile
-              label="Talhôes"
-              value={talhoes.length}
-              icon={require("@/assets/talhao2.png")}
-            />
-            <StatTile
-              label="Concluídos"
-              value={talhoesConcluidos.length}
-              icon={require("@/assets/concluido.png")}
-            />
-            <StatTile
-              label="Área total"
-              value={`${areaTotal.toFixed(2)} há`}
-              icon={require("@/assets/areaTalhao.png")}
-            />
-            <StatTile
-              label="Área concluída"
-              value={`${areaConcluida.toFixed(2)} há`}
-              icon={require("@/assets/concluido2.png")}
-            />
-          </View>
+
+          {carregando ? (
+            <LoadingState />
+          ) : (
+            <View style={styles.sectionResumoContentContainer}>
+              <StatTile
+                label="Talhôes"
+                value={talhoes.length}
+                icon={require("@/assets/talhao2.png")}
+              />
+              <StatTile
+                label="Concluídos"
+                value={talhoesConcluidos.length}
+                icon={require("@/assets/concluido.png")}
+              />
+              <StatTile
+                label="Área total"
+                value={`${areaTotal.toFixed(2)} há`}
+                icon={require("@/assets/areaTalhao.png")}
+              />
+              <StatTile
+                label="Área concluída"
+                value={`${areaConcluida.toFixed(2)} há`}
+                icon={require("@/assets/concluido2.png")}
+              />
+            </View>
+          )}
         </Card>
 
         <Card style={styles.sectionCard}>
@@ -334,8 +343,8 @@ export default function Dashboard() {
             <Text style={styles.sectionTitle}>Aplicações recentes</Text>
           </View>
           <View style={styles.historicoProd}>
-            {carregando && aplicacoes.length === 0 ? (
-              <LoadingState message="Atualizando aplicações..." />
+            {carregando ? (
+              <LoadingState />
             ) : aplicacoes.length > 0 ? (
               <FlatList
                 scrollEnabled={false}

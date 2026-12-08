@@ -7,6 +7,7 @@ import AppButton from "@/components/ui/AppButton";
 import Card from "@/components/ui/Card";
 import Screen from "@/components/ui/Screen";
 import { Colors, Spacing } from "@/constants/theme";
+import Back from "@/components/Back"
 
 import LoadingState from "@/components/ui/LoadingState";
 
@@ -94,7 +95,8 @@ export default function register() {
 
   return (
     <Screen keyboard>
-      <Stack.Screen options={{ title: "" }} />
+      <Back/>
+      <Stack.Screen />
       <View style={styles.container}>
         <Image
           style={styles.ilustration}
